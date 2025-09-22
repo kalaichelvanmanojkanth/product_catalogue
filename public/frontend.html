@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Catalogue</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { 
+            padding: 20px; 
+            background-color: #FFF7ED; 
+            color: #000000; 
+        }
+        .product-list { margin-top: 20px; }
+        .error-msg, .success-msg { margin-top: 10px; display: none; }
+        .form-floating { margin-bottom: 15px; }
+        .list-group-item { 
+            border-left: 4px solid #EA580C; 
+            background-color: #FFFFFF; 
+            color: #000000; 
+        }
+        #productList { min-height: 100px; }
+        h1, h3 { color: #000000; }
+        .btn-primary {
+            background-color: #EA580C; 
+            border-color: #EA580C;
+            color: #FFFFFF; 
+        }
+        .btn-primary:hover {
+            background-color: #DC2626;
+            border-color: #DC2626;
+            color: #FFFFFF;
+        }
+        .alert-success {
+            background-color: #EA580C; 
+            border-color: #EA580C;
+            color: #FFFFFF; 
+        }
+        .alert-danger {
+            background-color: #000000; 
+            border-color: #000000;
+            color: #FFFFFF; 
+        }
+        .text-muted { color: #666666 !important; } 
+    </style>
+</head>
+<body>
+    <div id="root" class="container">
+       
+    </div>
+
+  
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const API_BASE = 'http://127.0.0.1:8000/api';
+
+        const { useState, useEffect } = React;
+
+        const App = () => {
+            const [products, setProducts] = useState([]);
+            const [name, setName] = useState('');
+            const [price, setPrice] = useState('');
+            const [error, setError] = useState('');
+            const [success, setSuccess] = useState('');
+
+            // Load products on mount and after add
+            useEffect(() => {
+                loadProducts();
+            }, []);
+
+            const loadProducts = async () => {
+                try {
+                    console.log('Fetching products from:', `${API_BASE}/products`);
+                    const response = await fetch(`${API_BASE}/products`, {
+                        method: 'GET',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    const result = await response.json();
+                    console.log('API response:', result);
+                    if (result.success) {
+                        setProducts(result.data || []);
+                    } else {
+                        setError(result.error || 'Failed to load products');
+                    }
+                } catch (err) {
+                    console.error('Load products error:', err);
+                    setError('Error loading products: ' + err.message);
+                }
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                if (!name.trim()) {
+                    setError('Product name is required and cannot be empty.');
+                    return;
+                }
+                const priceNum = parseFloat(price);
+                if (priceNum <= 0) {
+                    setError('Price must be greater than 0');  
+                    return;
+                }
+                if (!/^\d+(\.\d{1,2})?$/.test(price)) {  
+                    setError('Price must be a positive number with up to two decimal places.');
+                    return;
+                }
+                setError('');
+                setSuccess('');
+
+                try {
+                    console.log('Adding product:', { name, price: priceNum });
+                    const response = await fetch(`${API_BASE}/products`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: name.trim(), price: priceNum })
+                    });
+                    const result = await response.json();
+                    console.log('Add response:', result);
+
+                    if (result.success) {
+                        setSuccess(result.message);
+                        setName('');
+                        setPrice('');
+                        loadProducts(); 
+                        setTimeout(() => setSuccess(''), 3000);
+                    } else {
+                        setError(result.error || 'Unknown error occurred.');
+                    }
+                } catch (err) {
+                    console.error('Fetch error:', err);
+                    setError('Failed to add product. Check console for details.');
+                }
+            };
+
+            return (
+                <div className="container">
+                    <h1 className="mb-4 text-center">Product Catalogue Manager</h1>
+                    
+                    <div className="row justify-content-center">
+                        <div className="col-12 col-md-6">
+                            <h3>Add New Product</h3>
+                            <form onSubmit={handleSubmit}>
+                                <div className="form-floating mb-3">
+                                    <input 
+                                        type="text" 
+                                        className="form-control" 
+                                        id="name" 
+                                        value={name}
+                                        onChange={(e) => setName(e.target.value)}
+                                        placeholder="Product Name" 
+                                        required 
+                                    />
+                                    <label htmlFor="name">Name</label>
+                                </div>
+                                <div className="form-floating mb-3">
+                                    <input 
+                                        type="number" 
+                                        step="0" 
+                                        min="0" 
+                                        className="form-control" 
+                                        id="price" 
+                                        value={price}
+                                        onChange={(e) => setPrice(e.target.value)}
+                                        placeholder="Price" 
+                                        required 
+                                    />
+                                    <label htmlFor="price">Price (LKR)</label>
+                                </div>
+                                <button type="submit" className="btn btn-primary w-100">Add Product</button>
+                            </form>
+                            {success && <div className="alert alert-success mt-3">{success}</div>}
+                            {error && <div className="alert alert-danger mt-3">{error}</div>}
+                        </div>
+                    </div>
+
+                    <div className="row product-list">
+                        <div className="col-12">
+                            <h3>All Products</h3>
+                            <div className="list-group">
+                                {products.length === 0 ? (
+                                    <p className="text-muted">No products yet.</p>
+                                ) : (
+                                    products.map(product => (
+                                        <div key={product.id} className="list-group-item d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <strong>{product.name}</strong> - LKR {parseFloat(product.price).toFixed(2)}
+                                                <small className="text-muted d-block">{new Date(product.created_at).toLocaleString()}</small>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
